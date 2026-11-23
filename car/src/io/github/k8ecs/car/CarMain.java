@@ -49,7 +49,7 @@ import java.util.UUID;
  * moving forward. Settings over 127.0.0.1 TCP (head unit app) and Bluetooth RFCOMM (phone).
  */
 public final class CarMain {
-    static final String VERSION = "0.4.10";
+    static final String VERSION = "0.4.11";
     /** BCM getSpeed_KMHUnit() returns the display speed raw value in 0.5 km/h steps (65 = 32.5 km/h on the cluster). */
     static final float BCM_SPEED_RAW_PER_KMH = 2f;
     static final String LOG_DIR = "/data/nemesis/logs/k8ecs.damping";
@@ -101,6 +101,9 @@ public final class CarMain {
     private long savedAmbOrig = AmbientSportController.UNKNOWN_COLOR; // original ambient color from state.txt
     private long ambColor = AmbientSportController.UNKNOWN_COLOR;     // current 6-byte ambient color, -1 unknown
     private long ambStatusAtMs = Long.MIN_VALUE;
+    private boolean cameraAlert;       // navigation speed camera alert on (factory ambient blinks red)
+    private long cameraAlertEndMs;     // elapsedRealtime when the alert ended
+    static final long CAMERA_ALERT_GRACE_MS = 1500;
     private int ambBrightness = -1;  // byte 6 of SYS_SML_STATUS_M_RESP (1 off, 2..11 level 1..10), -1 unknown
     private int ambLink = -1;        // byte 8 of SYS_SML_STATUS_M_RESP (1 off, 2 on), -1 unknown
     private boolean ambUnknownLogged;
@@ -391,6 +394,12 @@ public final class CarMain {
         ambController.setReleaseMs(s.sportReleaseSec * 1000L);
     }
 
+    /** Camera alert on, or ended less than {@link #CAMERA_ALERT_GRACE_MS} ago. */
+    boolean cameraAlertLocked() {
+        return cameraAlert || (cameraAlertEndMs > 0
+                && SystemClock.elapsedRealtime() - cameraAlertEndMs < CAMERA_ALERT_GRACE_MS);
+    }
+
     boolean clusterOnLocked() {
         return settings.enabled && settings.clusterOn;
     }
@@ -563,7 +572,7 @@ public final class CarMain {
             Process p = null;
             try {
                 p = new ProcessBuilder("logcat", "-b", "main", "-b", "system", "-v", "time", "-s",
-                        "SystemService:V", "GisUtil:D", "USMService:V", "ThemeSettingService:D").redirectErrorStream(true).start();
+                        "SystemService:V", "GisUtil:D", "USMService:V", "ThemeSettingService:D", "LightService:D").redirectErrorStream(true).start();
                 BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream(), "UTF-8"));
                 String line;
                 while ((line = r.readLine()) != null) handleLine(line);
@@ -643,12 +652,26 @@ public final class CarMain {
             }
             return;
         }
+        Boolean camera = CarLog.cameraAlert(line);
+        if (camera != null) {
+            synchronized (lock) {
+                if (camera.booleanValue() != cameraAlert) {
+                    cameraAlert = camera.booleanValue();
+                    if (!cameraAlert) cameraAlertEndMs = SystemClock.elapsedRealtime();
+                    Log.i("camera alert " + (cameraAlert ? 1 : 0) + " (ambient status frozen while on)");
+                }
+            }
+            return;
+        }
         byte[] sml = CarLog.smlStatus(line);
         if (sml != null) {
             long color = AmbientSportController.packColor(sml);
             int bri = sml[6] & 0xff;
             int link = sml[8] & 0xff;
             synchronized (lock) {
+                // Camera alert blink frames are not the user's color: keeping them would look like a manual
+                // change and cancel the restore of the original color (2026-11-23 field log).
+                if (cameraAlertLocked() || color == CarLog.CAMERA_ALERT_RGB) return;
                 boolean changed = color != ambColor || bri != ambBrightness || link != ambLink;
                 ambColor = color;
                 ambStatusAtMs = SystemClock.elapsedRealtime();
@@ -889,7 +912,8 @@ public final class CarMain {
                             clusterWhy = clusterController.lastReason();
                         }
                     }
-                    if (sys != null && ignitionOn && ambController != null) {
+                    // During a camera alert the factory light blinks red; wait and decide after it.
+                    if (sys != null && ignitionOn && ambController != null && !cameraAlertLocked()) {
                         boolean ambActive = ambOnLocked()
                                 || ambController.savedOriginal() != AmbientSportController.UNKNOWN_COLOR
                                 || ambController.hasPending();

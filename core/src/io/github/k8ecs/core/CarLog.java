@@ -32,6 +32,10 @@ public final class CarLog {
     /** Stock cluster "drive mode link" status: 1 off, 2 on (K8, seen on the car 2026-11-20). */
     public static final int CLUSTER_LINK_OFF = 1, CLUSTER_LINK_ON = 2;
     private static final String SML_STATUS = "SYS_SML_STATUS_M_RESP:";
+    private static final String CAMERA_ALERT = "NaviCameraAlertState";
+    private static final Pattern CAMERA_ALERT_STATE = Pattern.compile("mTempCameraAlertState\\s*:\\s*(\\d+)\\s*,");
+    /** Factory ambient color reported while the navigation speed camera alert blinks (K8, seen 2026-11-23). */
+    public static final long CAMERA_ALERT_RGB = 0x00ff0032001dL;
     /** Ambient light brightness raw byte (byte 6): 1 = off, 2..11 = level 1..10. */
     public static final int SML_BRIGHTNESS_OFF = 1;
     /** Factory "ambient follows drive mode" link byte (byte 8): 1 = off, 2 = on. */
@@ -167,6 +171,21 @@ public final class CarLog {
         } catch (NumberFormatException e) {
             return -1;
         }
+    }
+
+    /**
+     * Navigation speed camera alert from LightService ({@code ... NaviCameraAlertState, mTempCameraAlertState : 1, ...}):
+     * TRUE when it starts, FALSE when it ends, null for any other line. While it is on, the factory ambient status
+     * blinks {@link #CAMERA_ALERT_RGB} on and off; those statuses are not the user's color.
+     */
+    public static Boolean cameraAlert(String line) {
+        if (line == null || line.indexOf(CAMERA_ALERT) < 0) return null;
+        Matcher m = CAMERA_ALERT_STATE.matcher(line);
+        if (!m.find()) return null;
+        String v = m.group(1);
+        if ("1".equals(v)) return Boolean.TRUE;
+        if ("0".equals(v)) return Boolean.FALSE;
+        return null;
     }
 
     /**

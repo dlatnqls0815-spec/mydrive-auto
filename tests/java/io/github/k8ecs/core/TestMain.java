@@ -194,6 +194,15 @@ public final class TestMain {
         check(!CarLog.isMyDrive(6, CarLog.SLOT_SMART), "mode 6 after smart chosen");
         check(!CarLog.isMyDrive(2, CarLog.SLOT_MY_DRIVE) && !CarLog.isMyDrive(3, -1) && !CarLog.isMyDrive(-1, 1), "eco sport unknown");
         check(CarLog.isMyDrive(5, CarLog.SLOT_SMART), "other mode byte counts as custom");
+        check(Boolean.TRUE.equals(CarLog.cameraAlert("11-23 20:33:49.000 D/LightService( 2060): action : com.mnsoft.navi.action.NaviCameraAlertState, mTempCameraAlertState : 1, mTempDelaySec : 1000,mPermanentCameraAlertState : -1")),
+                "camera alert start");
+        check(Boolean.FALSE.equals(CarLog.cameraAlert("D/LightService( 2060): action : com.mnsoft.navi.action.NaviCameraAlertState, mTempCameraAlertState : 0, mTempDelaySec : 3000,mPermanentCameraAlertState : -1")),
+                "camera alert end");
+        check(CarLog.cameraAlert("D/LightService( 2060): action : com.mnsoft.navi.action.NaviCameraAlertState, mTempCameraAlertState : 12, x") == null
+                && CarLog.cameraAlert("E/LightService( 2060): reciever actioncom.mnsoft.navi.action.NaviCameraAlertState") == null
+                && CarLog.cameraAlert(null) == null, "other camera alert lines ignored");
+        check(AmbientSportController.packColor(new byte[] {0x00, (byte) 0xff, 0x00, 0x32, 0x00, 0x1d, 0x0b, 0x01, 0x01})
+                == CarLog.CAMERA_ALERT_RGB, "camera alert blink color constant");
         check(CarLog.clusterAutoSet("11-20 05:07:19.680 V/USMService(  599): -  Cluster_ThemeAutoSetStatus: 2") == CarLog.CLUSTER_LINK_ON,
                 "cluster link on (USMService)");
         check(CarLog.clusterAutoSet("11-20 05:07:55.080 D/ThemeSettingService( 1755): onClusterContentReceived, nThemeStatus : 0, nThemeCount : 0, nThemeAutoSetStatus : 1") == CarLog.CLUSTER_LINK_OFF,
