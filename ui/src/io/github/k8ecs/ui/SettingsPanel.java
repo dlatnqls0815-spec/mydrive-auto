@@ -678,14 +678,14 @@ public final class SettingsPanel {
 
     // ---------- lifecycle ----------
 
-    static final int POLL_MS = 200;
+    static final int POLL_MS = 100;
 
     public void onResume() {
         polling = true;
         if (!loaded) load();
         Thread poll = new Thread(new Runnable() {
             @Override public void run() {
-                // 0.2 s (user, 2026-11-17; was 1 s). The car loop reads speed and pedal every 0.1 s.
+                // 0.1 s (user, 2026-11-29; was 0.2 s, before that 1 s), the same as the car loop that reads speed and pedal.
                 // On a failed request wait 1 s so a missing car module is not hammered.
                 while (polling) {
                     long t0 = android.os.SystemClock.uptimeMillis();

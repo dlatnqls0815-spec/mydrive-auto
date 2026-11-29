@@ -49,7 +49,7 @@ import java.util.UUID;
  * moving forward. Settings over 127.0.0.1 TCP (head unit app) and Bluetooth RFCOMM (phone).
  */
 public final class CarMain {
-    static final String VERSION = "0.4.11";
+    static final String VERSION = "0.4.12";
     /** BCM getSpeed_KMHUnit() returns the display speed raw value in 0.5 km/h steps (65 = 32.5 km/h on the cluster). */
     static final float BCM_SPEED_RAW_PER_KMH = 2f;
     static final String LOG_DIR = "/data/nemesis/logs/k8ecs.damping";
@@ -1263,6 +1263,12 @@ public final class CarMain {
             } finally { d.recycle(); r.recycle(); }
         }
 
+        /**
+         * Pedal raw value from the car tops out near 50 at full throttle (K8, user report 2026-11-29), so it is doubled
+         * to read 0..100 %.
+         */
+        static final float PEDAL_SCALE = 2f;
+
         /** tm_hscan_service getAccelPdlVal(), transaction 0xbd (read-only; name checked in the K8 framework). */
         static float pedalPct(IBinder hscan) throws Exception {
             Parcel d = Parcel.obtain(), r = Parcel.obtain();
@@ -1272,7 +1278,7 @@ public final class CarMain {
                 r.readException();
                 float v = r.readFloat();
                 if (Float.isNaN(v) || Float.isInfinite(v) || v < 0 || v > 100.01f) return Float.NaN;
-                return Math.min(v, 100f);
+                return Math.min(v * PEDAL_SCALE, 100f);
             } finally { d.recycle(); r.recycle(); }
         }
 
