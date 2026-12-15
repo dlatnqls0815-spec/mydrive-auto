@@ -3,6 +3,17 @@
 기준: **2026-11-20**. 저장소 `dlatnqls0815-spec/mydrive-auto`, 로컬 브랜치 `master` → 원격 `main`(강제 Push 금지).
 이 문서를 먼저 읽고 `README.md` → `docs/DESIGN.md`(아래쪽이 최신) → `docs/INSTALL.md` 순서로 본다.
 
+## 0.4.14 상태 줄에 자이로 회전 `yaw=` 추가 — 홈 위젯 횡G 좌우 표시용 (2026-12-15, 빌드만, 차량 미설치)
+
+- 사용자 요청(홈 테마 1.0.42 작업 중): 마이 드라이브 분할 위젯의 횡G를 좌우로. `AccelLateral.lateralMilliG`는 크기(부호 없음)라,
+  `CarMain` 상태 줄의 `turns=` 뒤에 `yaw=<°/s 소수 1자리>`를 붙였다(`yawStatusLocked`). 값은 `GyroCalibrator.yawDegPerSec()` —
+  내비 GPS 방위로 부호·배율을 학습한 값(실차 2026-11-16 `gyro scale learned -0.0118… segments=5`), **양수 = 방위 증가 = 오른쪽 회전**.
+  학습 전·자이로 1초 넘게 끊김·속도 모름·정차면 `yaw=?`. 판단·제어 동작은 그대로(표시용 값만 추가).
+- 홈(`k8-ccnc-home-theme` 1.0.42 `MyDriveWidget.latDir`)은 |yaw| < 1.5 → 직진, 양수 오른쪽, 음수 왼쪽, 없음(옛 모듈) → 예전 막대.
+- 버전: 모듈·서개모 엔진 0.4.14, 헤드유닛 앱 0.4.12(code 28)·휴대폰 앱 0.5.10(code 23) 그대로. `tools/check.py` 337개 통과.
+  산출: `private/nemesis/k8ecs.damping-0.4.14.zip`(sha256 `c9542584…5dba`), `D:\AI 통합\네메시스\deliverables\마이드라이브자동-0.4.14(.zip)`.
+- 실차 확인할 것(설치는 사용자 승인 후): 코너에서 위젯 '◀ 왼쪽'/'오른쪽 ▶'이 실제 방향과 같은지. 반대면 `yawStatusLocked` 부호만 뒤집기.
+
 ## 0.4.13 0.4.12 변경 되돌림 — 0.4.11 동작 복귀 (2026-12-01, 스토어 업데이트용 빌드)
 
 - NEMESIS Package Store에 `k8ecs.damping` `0.4.12`가 이미 등록된 상태이므로, 스토어 업데이트(더 높은 `package-version` 필요)를 위해 버전을 `0.4.13`으로 올리고 `0.4.12` 변경 사항을 `0.4.11` 동작으로 되돌렸다.

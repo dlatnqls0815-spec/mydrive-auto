@@ -49,7 +49,7 @@ import java.util.UUID;
  * moving forward. Settings over 127.0.0.1 TCP (head unit app) and Bluetooth RFCOMM (phone).
  */
 public final class CarMain {
-    static final String VERSION = "0.4.13";
+    static final String VERSION = "0.4.14";
     /** BCM getSpeed_KMHUnit() returns the display speed raw value in 0.5 km/h steps (65 = 32.5 km/h on the cluster). */
     static final float BCM_SPEED_RAW_PER_KMH = 2f;
     static final String LOG_DIR = "/data/nemesis/logs/k8ecs.damping";
@@ -1005,6 +1005,17 @@ public final class CarMain {
         synchronized (lock) { return statusLocked(); }
     }
 
+    /**
+     * 0.4.14: yaw rate for direction displays (home split widget: left/right lateral G). deg/s, one decimal;
+     * positive = heading increasing = turning right (the gyro scale sign is learned against navigation GPS heading).
+     * "?" until the gyro bias and scale are known, when the car stands or the gyro window is older than 1 s.
+     */
+    String yawStatusLocked() {
+        long now = System.currentTimeMillis();
+        if (!gyro.ready() || now - gyro.yawAtMs() > 1000 || !kmhFresh(now) || kmh <= 0) return "?";
+        return String.format(Locale.US, "%.1f", gyro.yawDegPerSec());
+    }
+
     String statusLocked() {
         boolean custom = CarLog.isMyDrive(mode, slot);
         String scale = Double.isNaN(gyro.scale()) ? "learning" : String.format(Locale.US, "%.5f", gyro.scale());
@@ -1028,6 +1039,7 @@ public final class CarMain {
                 + " ambLink=" + (ambLink >= 0 ? Integer.toString(ambLink) : "?")
                 + " imu=" + imuState.replace(' ', '_')
                 + " frames=" + imuFrames + " gyroScale=" + scale + " turns=" + gyro.segmentCount()
+                + " yaw=" + yawStatusLocked()
                 + " bias=" + (Double.isNaN(gyro.bias()) ? "?" : String.format(Locale.US, "%.1f", gyro.bias()))
                 + " latcal=" + (!accel.ready() ? "wait" : accel.oriented() ? "ok" : "est" + accel.progress())
                 + " cfg=" + cfgId(settings.encode()) + " profile=" + profile.id + " ver=" + VERSION;
