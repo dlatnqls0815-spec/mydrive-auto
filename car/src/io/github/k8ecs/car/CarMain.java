@@ -49,7 +49,7 @@ import java.util.UUID;
  * moving forward. Settings over 127.0.0.1 TCP (head unit app) and Bluetooth RFCOMM (phone).
  */
 public final class CarMain {
-    static final String VERSION = "0.4.14";
+    static final String VERSION = "0.4.15";
     /** BCM getSpeed_KMHUnit() returns the display speed raw value in 0.5 km/h steps (65 = 32.5 km/h on the cluster). */
     static final float BCM_SPEED_RAW_PER_KMH = 2f;
     static final String LOG_DIR = "/data/nemesis/logs/k8ecs.damping";
@@ -856,16 +856,17 @@ public final class CarMain {
                     }
                     boolean custom = CarLog.isMyDrive(mode, slot);
                     boolean moving = kmh > 0 && !reverse;
-                    // Own rules first (from the previous tick), then the link options.
+                    // Update pedal first so engine -> suspension/steering links react on the same tick.
                     boolean suspWants = settings.suspOn && controller.ownLevel() >= 1;
-                    boolean engWants = settings.engOn && pedalController.isSportWanted(now);
-                    boolean suspLinked = settings.engLinkSusp && engWants;
-                    boolean steerLinked = (settings.engLinkSteer && engWants) || (settings.suspLinkSteer && suspWants);
                     boolean engLinked = settings.suspLinkEng && suspWants;
-                    int s1 = controller.update(now, kmh, custom && channelOn(susp), moving, suspLinked, settings.suspOn);
-                    int s2 = steerController.update(now, kmh, custom && channelOn(steer), moving, steerLinked, settings.steerOn);
                     int s3 = pedalController.update(now, pedalPct, pedalAtMs, custom && channelOn(eng), moving, engLinked,
                             settings.engOn);
+                    boolean engWants = settings.engOn && custom && channelOn(eng) && !pedalController.isHalted()
+                            && pedalController.isSportWanted(now);
+                    boolean suspLinked = settings.engLinkSusp && engWants;
+                    boolean steerLinked = (settings.engLinkSteer && engWants) || (settings.suspLinkSteer && suspWants);
+                    int s1 = controller.update(now, kmh, custom && channelOn(susp), moving, suspLinked, settings.suspOn);
+                    int s2 = steerController.update(now, kmh, custom && channelOn(steer), moving, steerLinked, settings.steerOn);
                     if (s1 != DampingController.NO_COMMAND) {
                         sendCh[n] = susp; sendStep[n] = s1;
                         sendWhy[n++] = !moving ? "stopped" : suspLinked && controller.ownLevel() < 1 && s1 == 1 ? "link from engine"

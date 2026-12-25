@@ -53,9 +53,12 @@ public final class PedalController {
      */
     public int update(long nowMs, double pedalPct, long pedalAtMs, boolean active, boolean moving,
                       boolean linkedSport, boolean useOwn) {
+        if (halted || !active) {
+            lastAboveMs = Long.MIN_VALUE;
+            return NO_COMMAND;
+        }
         boolean fresh = pedalAtMs != Long.MIN_VALUE && nowMs - pedalAtMs <= STALE_MS;
-        if (fresh && pedalPct >= onPct) lastAboveMs = nowMs;
-        if (halted || !active) return NO_COMMAND;
+        if (moving && fresh && pedalPct >= onPct) lastAboveMs = nowMs;
 
         int target = (useOwn && isSportWanted(nowMs)) || linkedSport ? 1 : 0;
         if (!moving) {

@@ -469,6 +469,9 @@ public final class TestMain {
         check(p.update(t, 10, t, true, true) == 0, "hold over -> eco");
         t += 100;
         check(p.update(t, 90, t, false, true) == PedalController.NO_COMMAND, "inactive (not My Drive): nothing sent");
+        t += 200;
+        check(!p.isSportWanted(t) && p.update(t, 0, t, true, true) == PedalController.NO_COMMAND,
+                "entering My Drive after inactive press does not trigger sport");
         t += 4000; // past the hold of the press above
         check(p.update(t, 90, t - 5000, true, true) == PedalController.NO_COMMAND, "stale pedal reading counts as released");
         PedalController q = new PedalController(60, 1000, 8);
@@ -487,7 +490,12 @@ public final class TestMain {
         d.onCarLevel(0);
         check(d.update(0, 30, true, true, true, false) == 1, "linked high -> sport even with own rules off");
         check(d.update(4000, 30, true, true, false, false) == 0, "link released -> back to low");
-        check(d.update(8000, 150, true, true, false, false) == DampingController.NO_COMMAND && d.ownLevel() == 0,
+        check(d.update(4500, 30, true, true, true, false) == DampingController.NO_COMMAND,
+                "linked high still respects 1 s minimum gap");
+        check(d.update(5000, 30, true, true, true, false) == 1,
+                "linked high reacts after 1 s instead of 3 s dwell");
+        check(d.update(8000, 30, true, true, false, false) == 0, "link released again -> back to low");
+        check(d.update(12000, 150, true, true, false, false) == DampingController.NO_COMMAND && d.ownLevel() == 0,
                 "own rules off: speed does not count");
         DampingController e = new DampingController(Settings.defaults().toRules());
         e.update(0, 150, false, true);

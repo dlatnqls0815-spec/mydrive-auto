@@ -3,6 +3,15 @@
 기준: **2026-11-20**. 저장소 `dlatnqls0815-spec/mydrive-auto`, 로컬 브랜치 `master` → 원격 `main`(강제 Push 금지).
 이 문서를 먼저 읽고 `README.md` → `docs/DESIGN.md`(아래쪽이 최신) → `docs/INSTALL.md` 순서로 본다.
 
+## 0.4.15 엑셀 연동 1틱·복귀 지연 제거 및 비활성 타이머 초기화 (2026-12-16, 실차 설치 완료)
+
+- 실차 주행 로그(`events.log`·`imu2.csv`) 진단 반영:
+  - `PedalController`: 마이 드라이브 비활성(`!active`)·정지(`halted`) 시 잔여 `lastAboveMs`를 초기화하고 주행 중(`moving`)일 때만 유지 타이머를 갱신해, 모드 진입 직후 `pedal 0%`로 잠깐 오작동하던 현상 제거.
+  - `CarMain`: `pedalController.update()`를 `engWants` 계산 앞으로 이동해 엔진 → 서스펜션·핸들 연동 1틱(0.1초) 지연 제거 및 엔진 정지(`halted`) 시 오연동 방지.
+  - `DampingController`: 외부 연동(`linkedHigh`) 스포츠 진입 시 3초 `dwell` 대신 1초 안전 간격(`min(minDwellMs, 1000L)`) 적용.
+- 버전: 모듈·서개모 엔진 0.4.15, 헤드유닛 앱 0.4.12(code 28)·휴대폰 앱 0.5.10(code 23) 그대로. `tools/check.py` 341개 통과.
+- 실차 설치(2026-12-16): `nemesis install --update`로 0.4.15 설치, DEX md5 `1851c25a…0ac69835` 일치, `Service k8ecs: found` 확인.
+
 ## 0.4.14 상태 줄에 자이로 회전 `yaw=` 추가 — 홈 위젯 횡G 좌우 표시용 (2026-12-15, 빌드만, 차량 미설치)
 
 - 사용자 요청(홈 테마 1.0.42 작업 중): 마이 드라이브 분할 위젯의 횡G를 좌우로. `AccelLateral.lateralMilliG`는 크기(부호 없음)라,

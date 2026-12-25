@@ -91,7 +91,8 @@ public final class DampingController {
             target = 0;
         }
         if (target == commandedLevel) return NO_COMMAND;
-        if (lastCommandMs != Long.MIN_VALUE && nowMs - lastCommandMs < rules.minDwellMs) return NO_COMMAND;
+        long dwellMs = (linkedHigh && target > commandedLevel) ? Math.min(rules.minDwellMs, 1000L) : rules.minDwellMs;
+        if (lastCommandMs != Long.MIN_VALUE && nowMs - lastCommandMs < dwellMs) return NO_COMMAND;
         long oldest = recentCommands[recentIndex];
         if (rules.maxSwitchesPerMinute > 0 && oldest != Long.MIN_VALUE && nowMs - oldest < 60000L) return NO_COMMAND;
 
